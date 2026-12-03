@@ -87,7 +87,12 @@ div[data-testid="stDataFrame"] {
 
 st.sidebar.title("🤖 Business Assistant")
 st.sidebar.caption("AI-powered lead generation platform")
-page = st.sidebar.radio("Navigate", ["AI Assistant", "Get in Touch", "Admin Dashboard", "About"])
+page_options = ["AI Assistant", "Get in Touch", "Admin Dashboard", "About"]
+requested_page = st.query_params.get("page")
+if requested_page in page_options:
+    # Sync deep links from chatbot messages with the sidebar navigation widget.
+    st.session_state["main_navigation"] = requested_page
+page = st.sidebar.radio("Navigate", page_options, key="main_navigation")
 st.sidebar.divider()
 st.sidebar.caption("Codenixia assessment project")
 
