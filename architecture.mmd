@@ -1,0 +1,12 @@
+flowchart TD
+    U[Website visitor] --> UI[Streamlit UI]
+    UI --> CHAT[AI Assistant]
+    UI --> FORM[Lead Capture Form]
+    CHAT --> LLM[Gemini API]
+    FORM --> SERVICE[Lead Service]
+    SERVICE --> DB[(SQLite / SQLAlchemy)]
+    SERVICE --> AUTO[Automation Service]
+    AUTO --> SMTP[SMTP Email Notification]
+    AUTO --> ACT[(Activity Log)]
+    ADMIN[Admin Dashboard] --> DB
+    ADMIN --> ACT

@@ -1,0 +1,123 @@
+import re
+
+import streamlit as st
+from dotenv import load_dotenv
+load_dotenv()
+
+from src.database import init_db, get_dashboard_stats, list_leads, list_activities
+from src.leads import create_lead, update_lead_status
+from src.chatbot import answer_question
+from src.config import settings
+
+EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+PHONE_PATTERN = re.compile(r"^\d{10}$")
+
+st.set_page_config(page_title="Codenixia AI Business Assistant", page_icon="🤖", layout="wide")
+init_db()
+
+st.markdown("""
+<style>
+.block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
+div[data-testid="stMetric"] {background: #f5f7fb; padding: 14px; border-radius: 10px;}
+.small-muted {color:#667085;font-size:0.9rem;}
+</style>
+""", unsafe_allow_html=True)
+
+st.sidebar.title("🤖 Business Assistant")
+st.sidebar.caption("AI-powered lead generation platform")
+page = st.sidebar.radio("Navigate", ["AI Assistant", "Get in Touch", "Admin Dashboard", "About"])
+st.sidebar.divider()
+st.sidebar.caption("Codenixia assessment project")
+
+if page == "AI Assistant":
+    st.title("AI Business Assistant")
+    st.write("Ask questions about our courses, services, programs, or request a callback.")
+    if not settings.gemini_api_key:
+        st.info("Demo mode is active. Add GEMINI_API_KEY to your .env file to enable live Gemini responses.")
+    if "messages" not in st.session_state:
+        st.session_state.messages = [{"role":"assistant","content":"Hello! I'm your business assistant. How can I help you today?"}]
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+    prompt = st.chat_input("Ask a question...")
+    if prompt:
+        st.session_state.messages.append({"role":"user","content":prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking..."):
+                response = answer_question(prompt, st.session_state.messages[:-1])
+                st.markdown(response)
+        st.session_state.messages.append({"role":"assistant","content":response})
+
+elif page == "Get in Touch":
+    st.title("Let's connect")
+    st.write("Share your details and our team can follow up with you.")
+    with st.form("lead_form", clear_on_submit=True):
+        c1, c2 = st.columns(2)
+        name = c1.text_input("Full name *")
+        email = c2.text_input("Email address *",type="email")
+        phone = c1.text_input("Phone number *", type="phone")
+        organization = c2.text_input("Organization")
+        interest = st.selectbox("What are you interested in?", ["AI / LLM", "Automation", "Python", "Data Science", "Internship", "Other"])
+        message = st.text_area("Tell us what you are looking for")
+        submitted = st.form_submit_button("Submit enquiry", type="primary")
+    if submitted:
+        if not name.strip():
+            st.error("Please provide your full name.")
+        elif not EMAIL_PATTERN.fullmatch(email.strip()):
+            st.error("Please enter a valid email address, for example name@example.com.")
+        elif not PHONE_PATTERN.fullmatch(phone.strip()):
+            st.error("Please enter a valid 10-digit phone number.")
+        else:
+            lead_id = create_lead(name, email, phone, organization, interest, message, source="Website form")
+            st.success(f"Thank you! Your enquiry has been recorded. Reference: #{lead_id}")
+
+elif page == "Admin Dashboard":
+    st.title("Admin Dashboard")
+    password = st.sidebar.text_input("Admin password", type="password")
+    if not settings.admin_password:
+        st.warning("Set ADMIN_PASSWORD in your .env file before using the admin dashboard.")
+    elif password != settings.admin_password:
+        st.info("Enter the admin password in the sidebar to view lead information.")
+    else:
+        stats = get_dashboard_stats()
+        a,b,c,d = st.columns(4)
+        a.metric("Total leads", stats["total"])
+        b.metric("New leads", stats["new"])
+        c.metric("Contacted", stats["contacted"])
+        d.metric("Converted", stats["converted"])
+        st.subheader("Lead pipeline")
+        leads = list_leads()
+        if leads:
+            import pandas as pd
+            df = pd.DataFrame(leads)
+            st.dataframe(df, use_container_width=True, hide_index=True)
+            st.subheader("Update lead status")
+            lead_options = {f'#{x["id"]} — {x["name"]} ({x["email"]})': x["id"] for x in leads}
+            selected = st.selectbox("Select lead", list(lead_options.keys()))
+            new_status = st.selectbox("New status", ["new", "contacted", "qualified", "converted", "closed"])
+            if st.button("Update status"):
+                update_lead_status(lead_options[selected], new_status)
+                st.success("Lead status updated. Refresh the page to see the change.")
+                st.rerun()
+        else:
+            st.info("No leads have been submitted yet.")
+        st.subheader("Recent activity")
+        activities = list_activities(30)
+        if activities:
+            st.dataframe(activities, use_container_width=True, hide_index=True)
+        else:
+            st.caption("No activity recorded yet.")
+
+else:
+    st.title("About this project")
+    st.markdown("""
+    **AI Business Assistant** is a small business automation application demonstrating:
+    - AI-powered question answering using the Gemini API
+    - Lead capture and structured persistence
+    - Automated email notification when SMTP is configured
+    - Lead pipeline and activity dashboard
+    - Deployment-ready configuration
+    """)
+    st.caption("Built as a practical implementation of the Codenixia Round-1 assessment.")

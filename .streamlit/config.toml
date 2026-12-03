@@ -1,0 +1,7 @@
+[client]
+# Keep the Cloud app chrome compact for visitors.
+toolbarMode = "minimal"
+
+[browser]
+# Avoid sending anonymous usage data from deployed instances.
+gatherUsageStats = false
