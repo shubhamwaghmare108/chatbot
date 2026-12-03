@@ -2,6 +2,7 @@ import re
 
 import streamlit as st
 from dotenv import load_dotenv
+
 load_dotenv()
 
 from src.database import init_db, get_dashboard_stats, list_leads, list_activities
@@ -9,17 +10,57 @@ from src.leads import create_lead, update_lead_status
 from src.chatbot import answer_question
 from src.config import settings
 
-EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-PHONE_PATTERN = re.compile(r"^\d{10}$")
+EMAIL_PATTERN = re.compile(r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+PHONE_PATTERN = re.compile(r"^\\d{10}$")
 
 st.set_page_config(page_title="Codenixia AI Business Assistant", page_icon="🤖", layout="wide")
 init_db()
 
 st.markdown("""
 <style>
-.block-container {padding-top: 1.5rem; padding-bottom: 2rem;}
-div[data-testid="stMetric"] {background: #f5f7fb; padding: 14px; border-radius: 10px;}
-.small-muted {color:#667085;font-size:0.9rem;}
+.block-container {
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+}
+
+/* Theme-aware, high-contrast Streamlit metric cards */
+div[data-testid="stMetric"] {
+    background: var(--secondary-background-color);
+    border: 1px solid rgba(128, 128, 128, 0.28);
+    border-radius: 12px;
+    padding: 18px 20px;
+    min-height: 112px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+div[data-testid="stMetricLabel"] p {
+    color: var(--text-color) !important;
+    opacity: 0.88 !important;
+    font-size: 0.95rem !important;
+    font-weight: 600 !important;
+}
+
+div[data-testid="stMetricValue"] {
+    color: var(--text-color) !important;
+    font-size: 2rem !important;
+    font-weight: 750 !important;
+}
+
+div[data-testid="stMetricDelta"] {
+    color: var(--text-color) !important;
+}
+
+/* Improve table readability in dark and light themes */
+div[data-testid="stDataFrame"] {
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    border-radius: 10px;
+}
+
+.small-muted {
+    color: var(--text-color);
+    opacity: 0.72;
+    font-size: 0.9rem;
+}
 </style>
 """, unsafe_allow_html=True)
 
