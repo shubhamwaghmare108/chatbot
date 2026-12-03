@@ -143,24 +143,45 @@ elif page == "Admin Dashboard":
     elif password != settings.admin_password:
         st.info("Enter the admin password in the sidebar to view lead information.")
     else:
-        stats = get_dashboard_stats()
-        a,b,c,d = st.columns(4)
-        a.metric("Total leads", stats["total"])
-        b.metric("New leads", stats["new"])
-        c.metric("Contacted", stats["contacted"])
-        d.metric("Converted", stats["converted"])
-        st.subheader("Lead pipeline")
         selected_timezone = st.selectbox(
             "Display timestamps in",
             options=list(TIME_ZONES.keys()),
             index=0,
-            help="Choose the timezone used for Created At timestamps in the dashboard tables.",
+            help="Choose the timezone used for dashboard timestamps and current-day lead count.",
         )
         timezone_name = TIME_ZONES[selected_timezone]
-        leads = list_leads()
-        if leads:
-            import pandas as pd
 
+        stats = get_dashboard_stats()
+        import pandas as pd
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        # Count leads by the calendar day in the administrator's selected timezone.
+        dashboard_leads = list_leads()
+        if dashboard_leads:
+            dashboard_df = pd.DataFrame(dashboard_leads)
+            dashboard_utc_times = pd.to_datetime(
+                dashboard_df["created_at"], utc=True, errors="coerce"
+            )
+            dashboard_local_times = dashboard_utc_times.dt.tz_convert(timezone_name)
+            today_in_selected_zone = datetime.now(
+                ZoneInfo(timezone_name)
+            ).date()
+            current_day_leads = int(
+                (dashboard_local_times.dt.date == today_in_selected_zone).sum()
+            )
+        else:
+            current_day_leads = 0
+
+        a,b,c,d,e = st.columns(5)
+        a.metric("Total leads", stats["total"])
+        b.metric("Today's leads", current_day_leads)
+        c.metric("New leads", stats["new"])
+        d.metric("Contacted", stats["contacted"])
+        e.metric("Converted", stats["converted"])
+        st.subheader("Lead pipeline")
+        leads = dashboard_leads
+        if leads:
             # Keep the original UTC timestamp for filtering and convert only for display.
             all_leads_df = pd.DataFrame(leads)
             utc_times = pd.to_datetime(all_leads_df["created_at"], utc=True, errors="coerce")
