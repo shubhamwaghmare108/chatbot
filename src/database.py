@@ -30,6 +30,20 @@ class Activity(Base):
     details: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
 
+def format_utc_timestamp(value):
+    """Format database timestamps as UTC, including the timezone label.
+
+    SQLite may return timezone-aware DateTime values as naive datetimes.
+    The application writes UTC values, so naive values from this database
+    are interpreted as UTC rather than converted from the server timezone.
+    """
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    else:
+        value = value.astimezone(timezone.utc)
+    return value.strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
 def init_db():
     Base.metadata.create_all(engine)
 
@@ -43,13 +57,13 @@ def list_leads():
         rows = db.scalars(select(Lead).order_by(Lead.created_at.desc())).all()
         return [{"id":x.id,"name":x.name,"email":x.email,"phone":x.phone,
                  "organization":x.organization,"interest":x.interest,"message":x.message,
-                 "source":x.source,"status":x.status,"created_at":x.created_at.strftime("%Y-%m-%d %H:%M")}
+                 "source":x.source,"status":x.status,"created_at":format_utc_timestamp(x.created_at)}
                 for x in rows]
 
 def list_activities(limit=30):
     with SessionLocal() as db:
         rows = db.scalars(select(Activity).order_by(Activity.created_at.desc()).limit(limit)).all()
-        return [{"event":x.event,"details":x.details,"created_at":x.created_at.strftime("%Y-%m-%d %H:%M")}
+        return [{"event":x.event,"details":x.details,"created_at":format_utc_timestamp(x.created_at)}
                 for x in rows]
 
 def get_dashboard_stats():
