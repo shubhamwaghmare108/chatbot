@@ -1,12 +1,20 @@
 flowchart TD
-    U[Website visitor] --> UI[Streamlit UI]
+    VISITOR[Website visitor] --> UI[Streamlit application]
+
     UI --> CHAT[AI Assistant]
-    UI --> FORM[Lead Capture Form]
-    CHAT --> LLM[Gemini API]
-    FORM --> SERVICE[Lead Service]
-    SERVICE --> DB[(SQLite / SQLAlchemy)]
-    SERVICE --> AUTO[Automation Service]
-    AUTO --> SMTP[SMTP Email Notification]
-    AUTO --> ACT[(Activity Log)]
-    ADMIN[Admin Dashboard] --> DB
-    ADMIN --> ACT
+    CHAT --> GEMINI[Gemini API when configured]
+    CHAT --> DEMO[Demo response when API key is absent]
+    CHAT --> TOUCH[Get in Touch deep link]
+
+    UI --> FORM[Get in Touch form]
+    FORM --> VALIDATE[UI field validation]
+    VALIDATE --> LEADS[Lead service]
+    LEADS --> DB[(SQLAlchemy database<br/>SQLite by default)]
+    LEADS --> AUTOMATION[Lead notification workflow]
+    AUTOMATION --> SMTP[SMTP email<br/>optional configuration]
+    AUTOMATION --> ACTIVITY[(Activity log)]
+
+    ADMIN[Admin Dashboard<br/>shared password gate] --> DB
+    ADMIN --> ACTIVITY
+    ADMIN --> FILTERS[Timezone, filters, pagination]
+    ADMIN --> SEARCH[Lead search and status update]
