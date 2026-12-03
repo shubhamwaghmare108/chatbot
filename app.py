@@ -277,13 +277,46 @@ elif page == "Admin Dashboard":
             )
             st.dataframe(page_df, use_container_width=True, hide_index=True)
             st.subheader("Update lead status")
-            lead_options = {f'#{x["id"]} — {x["name"]} ({x["email"]})': x["id"] for x in leads}
-            selected = st.selectbox("Select lead", list(lead_options.keys()))
-            new_status = st.selectbox("New status", ["new", "contacted", "qualified", "converted", "closed"])
-            if st.button("Update status"):
-                update_lead_status(lead_options[selected], new_status)
-                st.success("Lead status updated. Refresh the page to see the change.")
-                st.rerun()
+            lead_search = st.text_input(
+                "Search lead",
+                placeholder="Search by name, email, phone number, or lead ID...",
+                key="lead_status_search",
+            ).strip().casefold()
+
+            matching_leads = [
+                lead for lead in leads
+                if not lead_search
+                or any(
+                    lead_search in str(lead.get(field, "") or "").casefold()
+                    for field in ("id", "name", "email", "phone")
+                )
+            ]
+
+            if matching_leads:
+                st.caption(
+                    f"Found {len(matching_leads)} matching lead(s). "
+                    "Select a lead below to update its status."
+                )
+                lead_options = {
+                    f'#{lead["id"]} — {lead["name"]} ({lead["email"]})': lead["id"]
+                    for lead in matching_leads
+                }
+                selected = st.selectbox(
+                    "Select lead",
+                    list(lead_options.keys()),
+                    key="lead_status_selected",
+                )
+                new_status = st.selectbox(
+                    "New status",
+                    ["new", "contacted", "qualified", "converted", "closed"],
+                    key="lead_new_status",
+                )
+                if st.button("Update status", type="primary"):
+                    update_lead_status(lead_options[selected], new_status)
+                    st.success("Lead status updated.")
+                    st.rerun()
+            else:
+                st.warning("No leads match your search. Try a different name, email, phone number, or ID.")
         else:
             st.info("No leads have been submitted yet.")
         st.subheader("Recent activity")
