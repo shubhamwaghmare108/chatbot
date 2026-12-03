@@ -10,6 +10,27 @@ from src.leads import create_lead, update_lead_status
 from src.chatbot import answer_question
 from src.config import settings
 
+TIME_ZONES = {
+    "India (IST)": "Asia/Kolkata",
+    "US Eastern (EST/EDT)": "America/New_York",
+    "US Central (CST/CDT)": "America/Chicago",
+    "US Mountain (MST/MDT)": "America/Denver",
+    "US Pacific (PST/PDT)": "America/Los_Angeles",
+    "UTC": "UTC",
+}
+
+
+def display_local_time(value, timezone_name):
+    """Convert a UTC timestamp string from the database to the selected zone."""
+    import pandas as pd
+
+    if not value:
+        return ""
+    timestamp = pd.to_datetime(value, utc=True, errors="coerce")
+    if pd.isna(timestamp):
+        return value
+    return timestamp.tz_convert(timezone_name).strftime("%Y-%m-%d %H:%M:%S %Z")
+
 EMAIL_PATTERN = re.compile(r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
 PHONE_PATTERN = re.compile(r"^\\d{10}$")
 
@@ -129,10 +150,21 @@ elif page == "Admin Dashboard":
         c.metric("Contacted", stats["contacted"])
         d.metric("Converted", stats["converted"])
         st.subheader("Lead pipeline")
+        selected_timezone = st.selectbox(
+            "Display timestamps in",
+            options=list(TIME_ZONES.keys()),
+            index=0,
+            help="Choose the timezone used for Created At timestamps in the dashboard tables.",
+        )
+        timezone_name = TIME_ZONES[selected_timezone]
         leads = list_leads()
         if leads:
             import pandas as pd
             df = pd.DataFrame(leads)
+            df["created_at"] = df["created_at"].apply(
+                lambda value: display_local_time(value, timezone_name)
+            )
+            df = df.rename(columns={"created_at": f"created_at ({selected_timezone})"})
             st.dataframe(df, use_container_width=True, hide_index=True)
             st.subheader("Update lead status")
             lead_options = {f'#{x["id"]} — {x["name"]} ({x["email"]})': x["id"] for x in leads}
@@ -147,7 +179,14 @@ elif page == "Admin Dashboard":
         st.subheader("Recent activity")
         activities = list_activities(30)
         if activities:
-            st.dataframe(activities, use_container_width=True, hide_index=True)
+            activity_df = pd.DataFrame(activities)
+            activity_df["created_at"] = activity_df["created_at"].apply(
+                lambda value: display_local_time(value, timezone_name)
+            )
+            activity_df = activity_df.rename(
+                columns={"created_at": f"created_at ({selected_timezone})"}
+            )
+            st.dataframe(activity_df, use_container_width=True, hide_index=True)
         else:
             st.caption("No activity recorded yet.")
 
