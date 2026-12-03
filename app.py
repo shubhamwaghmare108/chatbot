@@ -160,12 +160,66 @@ elif page == "Admin Dashboard":
         leads = list_leads()
         if leads:
             import pandas as pd
-            df = pd.DataFrame(leads)
-            df["created_at"] = df["created_at"].apply(
-                lambda value: display_local_time(value, timezone_name)
+
+            # Keep the original UTC timestamp for filtering and convert only for display.
+            all_leads_df = pd.DataFrame(leads)
+            utc_times = pd.to_datetime(all_leads_df["created_at"], utc=True, errors="coerce")
+            local_times = utc_times.dt.tz_convert(timezone_name)
+            all_leads_df["created_at"] = local_times.dt.strftime("%Y-%m-%d %H:%M:%S %Z")
+
+            st.markdown("#### Filter leads")
+            filter_date_col, filter_interest_col, filter_status_col = st.columns(3)
+
+            valid_dates = local_times.dropna().dt.date
+            if not valid_dates.empty:
+                min_date, max_date = valid_dates.min(), valid_dates.max()
+                date_range = filter_date_col.date_input(
+                    "Created date range",
+                    value=(min_date, max_date),
+                    min_value=min_date,
+                    max_value=max_date,
+                    help=f"Filter by lead creation date in {selected_timezone}.",
+                    key="lead_date_filter",
+                )
+            else:
+                date_range = ()
+
+            interest_options = ["All"] + sorted(
+                value for value in all_leads_df["interest"].dropna().unique().tolist()
+                if value
             )
-            df = df.rename(columns={"created_at": f"created_at ({selected_timezone})"})
-            st.dataframe(df, use_container_width=True, hide_index=True)
+            status_options = ["All"] + sorted(
+                value for value in all_leads_df["status"].dropna().unique().tolist()
+                if value
+            )
+            selected_interest = filter_interest_col.selectbox(
+                "Interest", interest_options, key="lead_interest_filter"
+            )
+            selected_status = filter_status_col.selectbox(
+                "Lead status", status_options, key="lead_status_filter"
+            )
+
+            filtered_df = all_leads_df.copy()
+            if len(date_range) == 2:
+                start_date, end_date = date_range
+                local_dates = local_times.dt.date
+                filtered_df = filtered_df[
+                    local_dates.between(start_date, end_date)
+                ]
+            if selected_interest != "All":
+                filtered_df = filtered_df[
+                    filtered_df["interest"] == selected_interest
+                ]
+            if selected_status != "All":
+                filtered_df = filtered_df[
+                    filtered_df["status"] == selected_status
+                ]
+
+            st.caption(f"Showing {len(filtered_df)} of {len(all_leads_df)} leads")
+            filtered_df = filtered_df.rename(
+                columns={"created_at": f"created_at ({selected_timezone})"}
+            )
+            st.dataframe(filtered_df, use_container_width=True, hide_index=True)
             st.subheader("Update lead status")
             lead_options = {f'#{x["id"]} — {x["name"]} ({x["email"]})': x["id"] for x in leads}
             selected = st.selectbox("Select lead", list(lead_options.keys()))
