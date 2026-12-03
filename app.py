@@ -219,7 +219,42 @@ elif page == "Admin Dashboard":
             filtered_df = filtered_df.rename(
                 columns={"created_at": f"created_at ({selected_timezone})"}
             )
-            st.dataframe(filtered_df, use_container_width=True, hide_index=True)
+            # Pagination is applied after all filters so page counts reflect matching leads only.
+            page_size_col, page_number_col = st.columns([1, 2])
+            page_size = page_size_col.selectbox(
+                "Rows per page",
+                options=[10, 25, 50, 100],
+                index=0,
+                key="lead_page_size",
+            )
+            total_rows = len(filtered_df)
+            total_pages = max(1, (total_rows + page_size - 1) // page_size)
+
+            current_page = min(
+                max(st.session_state.get("lead_current_page", 1), 1),
+                total_pages,
+            )
+            st.session_state["lead_current_page"] = current_page
+
+            current_page = page_number_col.number_input(
+                "Page",
+                min_value=1,
+                max_value=total_pages,
+                value=current_page,
+                step=1,
+                key="lead_current_page",
+            )
+
+            start_index = (current_page - 1) * page_size
+            end_index = min(start_index + page_size, total_rows)
+            page_df = filtered_df.iloc[start_index:end_index]
+
+            st.caption(
+                f"Showing {start_index + 1 if total_rows else 0}-"
+                f"{end_index} of {total_rows} matching leads "
+                f"· Page {current_page} of {total_pages}"
+            )
+            st.dataframe(page_df, use_container_width=True, hide_index=True)
             st.subheader("Update lead status")
             lead_options = {f'#{x["id"]} — {x["name"]} ({x["email"]})': x["id"] for x in leads}
             selected = st.selectbox("Select lead", list(lead_options.keys()))
