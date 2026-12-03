@@ -31,8 +31,8 @@ def display_local_time(value, timezone_name):
         return value
     return timestamp.tz_convert(timezone_name).strftime("%Y-%m-%d %H:%M:%S %Z")
 
-EMAIL_PATTERN = re.compile(r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
-PHONE_PATTERN = re.compile(r"^\\d{10}$")
+EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+PHONE_PATTERN = re.compile(r"^\d{10}$")
 
 st.set_page_config(page_title="Codenixia AI Business Assistant", page_icon="🤖", layout="wide")
 init_db()
