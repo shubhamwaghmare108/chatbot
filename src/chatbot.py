@@ -9,6 +9,8 @@ Do not invent exact fees, schedules, placement guarantees, company policies, or 
 If a user asks for information that is not provided, say the team can confirm it.
 If the user wants a callback, demo, consultation, or enrollment discussion, invite them to use
 the Get in Touch form. Never claim that a lead was saved unless the user submitted the form.
+When appropriate, direct users to the app's Get in Touch page using this exact Markdown link:
+[Get in Touch](?page=Get%20in%20Touch).
 """
 
 def answer_question(question, history=None):
@@ -17,7 +19,7 @@ def answer_question(question, history=None):
         return ("Thanks for your question! I can help with AI, LLMs, Python, automation, "
                 "data science and internship-related enquiries. The live Gemini API is not "
                 "configured yet. Add GEMINI_API_KEY to enable AI-generated answers. "
-                "For a callback, please use the Get in Touch page.")
+                "For a callback, please use the [Get in Touch](?page=Get%20in%20Touch) page.")
     try:
         from google import genai
         client = genai.Client(api_key=settings.gemini_api_key)
@@ -28,7 +30,11 @@ def answer_question(question, history=None):
         result = client.models.generate_content(model=settings.gemini_model, contents=prompt)
         answer = (result.text or "").strip()
         log_activity("Chatbot used", "Gemini response generated.")
-        return answer or "I couldn't generate a response. Please try again."
+        if not answer:
+            answer = "I couldn't generate a response. Please try again."
+        if "Get in Touch" not in answer:
+            answer += "\n\nFor a callback or consultation, [Get in Touch](?page=Get%20in%20Touch)."
+        return answer
     except Exception as exc:
         log_activity("Chatbot error", f"{type(exc).__name__}: {exc}")
-        return "I'm having trouble reaching the AI service right now. Please try again shortly or use the Get in Touch form."
+        return "I'm having trouble reaching the AI service right now. Please try again shortly or use the [Get in Touch](?page=Get%20in%20Touch) form."
